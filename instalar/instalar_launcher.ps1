@@ -34,6 +34,7 @@ Titulo "Instalando"
 Titulo "Liberando permissoes"
 & $adb @d shell pm grant $pkg android.permission.READ_LOGS
 & $adb @d shell pm grant $pkg android.permission.ACCESS_FINE_LOCATION
+& $adb @d shell appops set $pkg GET_USAGE_STATS allow
 & $adb @d shell cmd notification allow_listener "$pkg/$pkg.MediaListener"
 & $adb @d shell settings put global enable_freeform_support 1
 & $adb @d shell settings put global force_resizable_activities 1

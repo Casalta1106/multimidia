@@ -2,7 +2,10 @@ package com.fluence.launcher
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -12,11 +15,13 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.Rect
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.MediaMetadata
+import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -26,6 +31,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
+import android.text.TextUtils
+import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.ImageButton
@@ -45,6 +52,11 @@ class MainActivity : Activity() {
         const val SPOTIFY = "com.spotify.music"
         const val WAZE = "com.waze"
         const val YOUTUBE = "com.google.android.youtube"
+        const val ZLINK = "com.zjinnova.zlink"
+        /** Tempo de tela apagada (carro desligado) a partir do qual religar conta como "ligar o carro". */
+        const val DESLIGADO_MIN_MS = 3 * 60_000L
+        /** Já abriu Waze e Spotify desde que a central ligou (vale para o processo inteiro). */
+        @Volatile var autoFeito = false
         const val VELOCIDADE_LIMITE_KMH = 8.0
     }
 
@@ -74,6 +86,12 @@ class MainActivity : Activity() {
     private var sessoes: MediaSessionManager? = null
     private var emMovimento = false
     private var tensao: String? = null
+    private lateinit var spotify: SpotifyBrowser
+    private lateinit var botoesPlaylist: List<TextView>
+    private var playlistsAuto: List<MediaBrowser.MediaItem> = emptyList()
+    private var pacoteNaFrente: String? = null
+    private var ultimaConsulta = 0L
+    private var telaApagadaEm = 0L
 
     private val ouvinteCan: () -> Unit = { atualizarCarro() }
 
@@ -83,13 +101,17 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         dados = Dados(this)
+        spotify = SpotifyBrowser(this) { mostrarPlaylists(it) }
         ligarViews()
         configurarCliques()
+        configurarPlaylists()
         CanState.iniciar()
         CanState.ouvir(ouvinteCan)
         iniciarGps()
         registrarBateria()
         aplicarModoNoite(animar = false)
+        registrarTela()
+        handler.post(vigia)
     }
 
     override fun onResume() {
@@ -98,8 +120,14 @@ class MainActivity : Activity() {
         atualizarCarro()
         atualizarTelemetria()
         conectarMidia()
+        spotify.recarregar()
         handler.removeCallbacks(tique)
         handler.post(tique)
+        if (!autoFeito) {
+            autoFeito = true
+            // Primeira tela depois que a central ligou: abre Waze e Spotify.
+            if (SystemClock.elapsedRealtime() < 15 * 60_000L) abrirAoLigar()
+        }
     }
 
     override fun onPause() {
@@ -110,6 +138,9 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         CanState.parar(ouvinteCan)
         try { unregisterReceiver(receptorBateria) } catch (e: Exception) { }
+        try { unregisterReceiver(receptorTela) } catch (e: Exception) { }
+        handler.removeCallbacks(vigia)
+        spotify.desconectar()
         try { (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(gps) } catch (e: Exception) { }
         try { sessoes?.removeOnActiveSessionsChangedListener(mudancaSessoes) } catch (e: Exception) { }
         controle?.unregisterCallback(callbackMidia)
@@ -200,7 +231,6 @@ class MainActivity : Activity() {
             if (!iniciar(i)) abrirPacote(SPOTIFY)
         }
         findViewById<View>(R.id.btEq).setOnClickListener { abrirPacote("com.qf.soundeffect") }
-        listOf(R.id.pl1, R.id.pl2, R.id.pl3, R.id.pl4).forEachIndexed { n, id -> configurarPlaylist(findViewById(id), n + 1) }
 
         // Vídeo
         cardVideo.setOnClickListener {
@@ -332,34 +362,172 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun configurarPlaylist(bt: TextView, n: Int) {
-        val nome = dados.texto("pl${n}_nome")
-        if (nome.isNotEmpty()) bt.text = nome
-        bt.setOnClickListener {
-            val link = dados.texto("pl${n}_link")
-            if (link.isEmpty()) { editarPlaylist(bt, n); return@setOnClickListener }
-            val i = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(SPOTIFY)
-            if (!iniciar(i)) abrirPacote(SPOTIFY)
+    private fun configurarPlaylists() {
+        botoesPlaylist = listOf(R.id.pl1, R.id.pl2, R.id.pl3, R.id.pl4).map { findViewById<TextView>(it) }
+        botoesPlaylist.forEachIndexed { idx, bt ->
+            val n = idx + 1
+            bt.isSingleLine = true
+            bt.ellipsize = TextUtils.TruncateAt.END
+            bt.setOnClickListener {
+                val link = dados.texto("pl${n}_link")
+                if (link.isNotEmpty()) {
+                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(SPOTIFY)
+                    if (!iniciar(i)) abrirPacote(SPOTIFY)
+                    return@setOnClickListener
+                }
+                val item = playlistsAuto.getOrNull(idx)
+                if (item != null) spotify.tocar(item) else editarPlaylist(n)
+            }
+            bt.setOnLongClickListener { editarPlaylist(n); true }
         }
-        bt.setOnLongClickListener { editarPlaylist(bt, n); true }
+        mostrarPlaylists(emptyList())
     }
 
-    private fun editarPlaylist(bt: TextView, n: Int) {
+    /** Preenche os 4 botões: atalho fixado pela usuária tem prioridade; senão, tocadas recentemente. */
+    private fun mostrarPlaylists(itens: List<MediaBrowser.MediaItem>) {
+        playlistsAuto = itens
+        val tam = (28 * resources.displayMetrics.density).toInt()
+        botoesPlaylist.forEachIndexed { idx, bt ->
+            val n = idx + 1
+            val link = dados.texto("pl${n}_link")
+            val item = itens.getOrNull(idx)
+            when {
+                link.isNotEmpty() -> { bt.text = dados.texto("pl${n}_nome").ifEmpty { "Playlist $n" }; capaNoBotao(bt, null) }
+                item != null -> {
+                    bt.text = item.description.title ?: "Playlist"
+                    capaNoBotao(bt, null)
+                    spotify.carregarIcone(item, tam) { b -> if (playlistsAuto.getOrNull(idx) === item) capaNoBotao(bt, b) }
+                }
+                else -> {
+                    bt.text = if (spotify.falhou) "Segure para fixar" else "[Playlist $n]"
+                    capaNoBotao(bt, null)
+                }
+            }
+        }
+    }
+
+    private fun capaNoBotao(bt: TextView, b: Bitmap?) {
+        if (b == null) { bt.setCompoundDrawables(null, null, null, null); return }
+        val d = BitmapDrawable(resources, b)
+        d.setBounds(0, 0, b.width, b.height)
+        bt.setCompoundDrawables(d, null, null, null)
+    }
+
+    private fun editarPlaylist(n: Int) {
         val caixa = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 0) }
         val nome = EditText(this).apply { hint = "Nome (ex.: Estrada)"; setText(dados.texto("pl${n}_nome")) }
         val link = EditText(this).apply { hint = "Link da playlist"; setText(dados.texto("pl${n}_link")) }
         caixa.addView(nome); caixa.addView(link)
         AlertDialog.Builder(this)
-            .setTitle("Atalho de playlist $n")
-            .setMessage("No Spotify, abra a playlist, toque em Compartilhar → Copiar link, e cole aqui.")
+            .setTitle("Fixar playlist no botão $n")
+            .setMessage("No Spotify, abra a playlist, toque em Compartilhar → Copiar link, e cole aqui. Sem playlist fixada, o botão mostra as tocadas recentemente.")
             .setView(caixa)
             .setPositiveButton("Salvar") { _, _ ->
                 dados.salvar("pl${n}_nome", nome.text.toString().trim())
                 dados.salvar("pl${n}_link", link.text.toString().trim())
-                bt.text = nome.text.toString().trim().ifEmpty { "[Playlist $n]" }
+                mostrarPlaylists(playlistsAuto)
+            }
+            .setNeutralButton("Usar recentes") { _, _ ->
+                dados.salvar("pl${n}_nome", ""); dados.salvar("pl${n}_link", "")
+                mostrarPlaylists(playlistsAuto)
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    // ---------------------------------------------------------------- ao ligar o carro / ZLink
+
+    private val receptorTela = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            when (i?.action) {
+                Intent.ACTION_SCREEN_OFF -> telaApagadaEm = SystemClock.elapsedRealtime()
+                Intent.ACTION_SCREEN_ON -> {
+                    val apagada = telaApagadaEm
+                    telaApagadaEm = 0L
+                    if (apagada > 0 && SystemClock.elapsedRealtime() - apagada > DESLIGADO_MIN_MS) abrirAoLigar()
+                }
+            }
+        }
+    }
+
+    private fun registrarTela() {
+        val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) }
+        try { registerReceiver(receptorTela, f) } catch (e: Exception) { }
+    }
+
+    /** Toca o Spotify (sem abrir a tela dele) e abre o Waze no quadro do mapa. Não faz nada com o ZLink na frente. */
+    private fun abrirAoLigar() {
+        handler.postDelayed({ if (pacoteNaFrente != ZLINK) tocarSpotify() }, 3000)
+        handler.postDelayed({
+            if (pacoteNaFrente != ZLINK) abrirNoCard(lancador(WAZE), findViewById(R.id.cardWaze))
+        }, 6000)
+    }
+
+    private fun tocarSpotify() {
+        val atual = controle?.takeIf { it.packageName == SPOTIFY }
+        if (atual != null) {
+            if (atual.playbackState?.state != PlaybackState.STATE_PLAYING) atual.transportControls.play()
+            return
+        }
+        var feito = false
+        spotify.quandoConectado { c ->
+            if (!feito) { feito = true; c.transportControls.play() }
+        }
+        // Se o Spotify não aceitar a conexão, manda o botão "play" direto para ele.
+        handler.postDelayed({
+            if (!feito) { feito = true; botaoPlaySpotify() }
+        }, 10000)
+    }
+
+    private fun botaoPlaySpotify() {
+        for (acao in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val i = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(SPOTIFY)
+                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(acao, KeyEvent.KEYCODE_MEDIA_PLAY))
+            try { sendBroadcast(i) } catch (e: Exception) { }
+        }
+    }
+
+    /** A cada 2 s olha qual app veio para a frente (precisa da permissão de uso liberada pelo instalador). */
+    private val vigia = object : Runnable {
+        override fun run() {
+            verificarFrente()
+            handler.postDelayed(this, 2000)
+        }
+    }
+
+    private fun verificarFrente() {
+        val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
+        val agora = System.currentTimeMillis()
+        val desde = if (ultimaConsulta == 0L) agora - 10_000 else ultimaConsulta
+        ultimaConsulta = agora
+        val eventos = try { usm.queryEvents(desde, agora) } catch (e: Exception) { return } ?: return
+        val e = UsageEvents.Event()
+        var novo: String? = null
+        while (eventos.hasNextEvent()) {
+            eventos.getNextEvent(e)
+            if (e.eventType == 1) novo = e.packageName   // 1 = app veio para a frente
+        }
+        if (novo != null && novo != pacoteNaFrente) {
+            pacoteNaFrente = novo
+            if (novo == ZLINK) pararWazeESpotify()
+        }
+    }
+
+    /** ZLink (CarPlay / Android Auto) abriu: pausa e fecha Waze e Spotify. */
+    private fun pararWazeESpotify() {
+        try {
+            sessoes?.getActiveSessions(ComponentName(this, MediaListener::class.java))
+                ?.filter { it.packageName == SPOTIFY || it.packageName == WAZE }
+                ?.forEach { it.transportControls.pause() }
+        } catch (e: Exception) { }
+        val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        Thread {
+            val fechou = AdbLocal.shell("am force-stop $WAZE; am force-stop $SPOTIFY")
+            if (!fechou) {
+                try { Thread.sleep(1500) } catch (e: InterruptedException) { }
+                try { am.killBackgroundProcesses(WAZE); am.killBackgroundProcesses(SPOTIFY) } catch (e: Exception) { }
+            }
+        }.start()
     }
 
     // ---------------------------------------------------------------- mídia (Spotify)
