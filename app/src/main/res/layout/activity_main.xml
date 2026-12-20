@@ -13,7 +13,7 @@
     <!-- Barra de cima -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="46dp"
+        android:layout_height="40dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -21,7 +21,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:paddingStart="26dp"
+            android:baselineAligned="true"
+            android:orientation="horizontal">
             <TextClock
                 android:id="@+id/relogio"
                 android:layout_width="wrap_content"
@@ -29,15 +31,16 @@
                 android:format24Hour="HH:mm"
                 android:format12Hour="HH:mm"
                 android:textColor="#EEF2F8"
-                android:textSize="26sp"
+                android:textSize="24sp"
                 android:textStyle="bold"
                 android:includeFontPadding="false" />
             <TextView
                 android:id="@+id/data"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
                 android:textColor="#A9B6C8"
-                android:textSize="11sp" />
+                android:textSize="13sp" />
         </LinearLayout>
 
         <TextView

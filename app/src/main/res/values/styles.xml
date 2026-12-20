@@ -8,6 +8,9 @@
         <item name="android:windowShowWallpaper">false</item>
         <item name="android:fontFamily">sans-serif</item>
     </style>
+    <style name="TemaCheio" parent="Tema">
+        <item name="android:windowFullscreen">true</item>
+    </style>
     <style name="Rotulo">
         <item name="android:textSize">11sp</item>
         <item name="android:textColor">#A9B6C8</item>

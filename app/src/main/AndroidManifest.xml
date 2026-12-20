@@ -23,8 +23,12 @@
         android:allowBackup="false"
         android:supportsRtl="false">
 
+        <!-- Deixa a tela inicial continuar ativa com o Waze aberto por cima -->
+        <meta-data android:name="android.allow_multiple_resumed_activities" android:value="true" />
+
         <activity
             android:name=".MainActivity"
+            android:theme="@style/TemaCheio"
             android:exported="true"
             android:launchMode="singleTask"
             android:stateNotNeeded="true"

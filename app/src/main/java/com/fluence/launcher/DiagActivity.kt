@@ -13,6 +13,7 @@ import android.widget.TextView
 class DiagActivity : Activity() {
     private val h = Handler(Looper.getMainLooper())
     private lateinit var txt: TextView
+    @Volatile private var adb = "testando..."
     private val tique = object : Runnable { override fun run() { mostrar(); h.postDelayed(this, 500) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,6 +24,7 @@ class DiagActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0C1018")); addView(txt) })
         CanState.iniciar()
+        Thread { adb = if (AdbLocal.shell("echo ok")) "funcionando" else "NÃO responde (botões de música e fechar apps usam o modo simples)" }.start()
     }
 
     override fun onResume() { super.onResume(); h.post(tique) }
@@ -33,6 +35,7 @@ class DiagActivity : Activity() {
         val sb = StringBuilder()
         sb.append("Diagnóstico do CANbus\n\n")
         sb.append(if (CanState.recebendo) "Recebendo dados do Hiworld: SIM\n" else "Recebendo dados do Hiworld: NÃO (falta a permissão READ_LOGS?)\n")
+        sb.append("ADB interno da central: $adb\n")
         sb.append("Farol: ${CanState.farol}\n")
         sb.append("Byte das portas: ${Integer.toBinaryString(p or 0x100).substring(1)}  (bit 7 à esquerda)\n")
         sb.append("Interpretação: ${CanState.portasAbertasTexto() ?: "tudo fechado"}\n\n")

@@ -34,6 +34,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -92,6 +93,8 @@ class MainActivity : Activity() {
     private var pacoteNaFrente: String? = null
     private var ultimaConsulta = 0L
     private var telaApagadaEm = 0L
+    /** O Waze está aberto dentro do quadro do mapa (para trazer de volta quando a tela inicial cobrir). */
+    private var wazeNoCard = false
 
     private val ouvinteCan: () -> Unit = { atualizarCarro() }
 
@@ -119,8 +122,10 @@ class MainActivity : Activity() {
         atualizarData()
         atualizarCarro()
         atualizarTelemetria()
+        esconderBarras()
         conectarMidia()
         spotify.recarregar()
+        trazerWazeDeVolta()
         handler.removeCallbacks(tique)
         handler.post(tique)
         if (!autoFeito) {
@@ -128,6 +133,29 @@ class MainActivity : Activity() {
             // Primeira tela depois que a central ligou: abre Waze e Spotify.
             if (SystemClock.elapsedRealtime() < 15 * 60_000L) abrirAoLigar()
         }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        // Botão "início" com a tela inicial já aberta: o Waze pode ter ficado atrás.
+        trazerWazeDeVolta()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) esconderBarras()
+    }
+
+    /** Esconde a barra de cima do sistema na tela inicial (puxe a borda para ela aparecer). */
+    @Suppress("DEPRECATION")
+    private fun esconderBarras() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            or View.SYSTEM_UI_FLAG_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
     }
 
     override fun onPause() {
@@ -219,12 +247,11 @@ class MainActivity : Activity() {
         // Música
         findViewById<View>(R.id.areaMusica).setOnClickListener { abrirPacote(SPOTIFY) }
         btPlay.setOnClickListener {
-            val c = controle
-            if (c == null) { abrirPacote(SPOTIFY); return@setOnClickListener }
-            if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play()
+            val tocando = controle?.playbackState?.state == PlaybackState.STATE_PLAYING
+            teclaMidia(if (tocando) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY)
         }
-        findViewById<View>(R.id.btAnterior).setOnClickListener { controle?.transportControls?.skipToPrevious() ?: abrirPacote(SPOTIFY) }
-        findViewById<View>(R.id.btProxima).setOnClickListener { controle?.transportControls?.skipToNext() ?: abrirPacote(SPOTIFY) }
+        findViewById<View>(R.id.btAnterior).setOnClickListener { teclaMidia(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+        findViewById<View>(R.id.btProxima).setOnClickListener { teclaMidia(KeyEvent.KEYCODE_MEDIA_NEXT) }
         findViewById<View>(R.id.btAleatorio).setOnClickListener { acaoPersonalizada("shuffle") }
         findViewById<View>(R.id.btBuscaMusica).setOnClickListener {
             val i = Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search")).setPackage(SPOTIFY)
@@ -399,7 +426,7 @@ class MainActivity : Activity() {
                     spotify.carregarIcone(item, tam) { b -> if (playlistsAuto.getOrNull(idx) === item) capaNoBotao(bt, b) }
                 }
                 else -> {
-                    bt.text = if (spotify.falhou) "Segure para fixar" else "[Playlist $n]"
+                    bt.text = if (spotify.falhou) "+ Fixar playlist" else "[Playlist $n]"
                     capaNoBotao(bt, null)
                 }
             }
@@ -469,6 +496,7 @@ class MainActivity : Activity() {
             if (atual.playbackState?.state != PlaybackState.STATE_PLAYING) atual.transportControls.play()
             return
         }
+        if (spotify.falhou) { botaoPlaySpotify(); return }
         var feito = false
         spotify.quandoConectado { c ->
             if (!feito) { feito = true; c.transportControls.play() }
@@ -479,10 +507,28 @@ class MainActivity : Activity() {
         }, 10000)
     }
 
-    private fun botaoPlaySpotify() {
+    /**
+     * Botões de música: manda a tecla como se fosse o botão do volante (o Spotify obedece e não abre a tela).
+     * Usa o ADB da central; se não der, manda o botão direto para o Spotify.
+     */
+    private fun teclaMidia(codigo: Int) {
+        val outro = controle?.takeIf { it.packageName != SPOTIFY }
+        Thread {
+            if (!AdbLocal.shell("input keyevent $codigo")) runOnUiThread {
+                if (outro != null) {
+                    outro.dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_DOWN, codigo))
+                    outro.dispatchMediaButtonEvent(KeyEvent(KeyEvent.ACTION_UP, codigo))
+                } else enviarBotaoSpotify(codigo)
+            }
+        }.start()
+    }
+
+    private fun botaoPlaySpotify() = enviarBotaoSpotify(KeyEvent.KEYCODE_MEDIA_PLAY)
+
+    private fun enviarBotaoSpotify(codigo: Int) {
         for (acao in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             val i = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(SPOTIFY)
-                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(acao, KeyEvent.KEYCODE_MEDIA_PLAY))
+                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(acao, codigo))
             try { sendBroadcast(i) } catch (e: Exception) { }
         }
     }
@@ -506,6 +552,7 @@ class MainActivity : Activity() {
         while (eventos.hasNextEvent()) {
             eventos.getNextEvent(e)
             if (e.eventType == 1) novo = e.packageName   // 1 = app veio para a frente
+            if (e.eventType == 24 && e.packageName == WAZE) wazeFechado()   // 24 = janela fechada
         }
         if (novo != null && novo != pacoteNaFrente) {
             pacoteNaFrente = novo
@@ -515,6 +562,7 @@ class MainActivity : Activity() {
 
     /** ZLink (CarPlay / Android Auto) abriu: pausa e fecha Waze e Spotify. */
     private fun pararWazeESpotify() {
+        wazeFechado()
         try {
             sessoes?.getActiveSessions(ComponentName(this, MediaListener::class.java))
                 ?.filter { it.packageName == SPOTIFY || it.packageName == WAZE }
@@ -670,9 +718,31 @@ class MainActivity : Activity() {
         avisar("App não encontrado.")
     }
 
+    /**
+     * Com o Waze no quadro, a tela inicial deixa de "pegar o foco" quando é tocada.
+     * Assim o Android não a traz para frente e o Waze continua visível (os botões continuam funcionando).
+     */
+    private fun wazeAberto() {
+        wazeNoCard = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+    }
+
+    private fun wazeFechado() {
+        wazeNoCard = false
+        window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+    }
+
+    private fun trazerWazeDeVolta() {
+        if (!wazeNoCard) return
+        handler.postDelayed({
+            if (wazeNoCard && pacoteNaFrente != ZLINK) abrirNoCard(lancador(WAZE), findViewById(R.id.cardWaze))
+        }, 400)
+    }
+
     /** Abre um app numa janela do tamanho e na posição do card (janelas de formato livre). */
     private fun abrirNoCard(i: Intent?, card: View) {
         if (i == null) { avisar("App não instalado."); return }
+        if ((i.`package` ?: i.component?.packageName) == WAZE) wazeAberto()
         val loc = IntArray(2); card.getLocationOnScreen(loc)
         val r = Rect(loc[0], loc[1], loc[0] + card.width, loc[1] + card.height)
         val op = ActivityOptions.makeBasic()
