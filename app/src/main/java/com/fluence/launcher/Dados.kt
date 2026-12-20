@@ -79,10 +79,12 @@ class Dados(ctx: Context) {
         prefs.edit().putString("lembretes", arr.toString()).apply()
     }
 
-    fun diasAte(dataIso: String): Long? = try {
-        val d = iso.parse(dataIso) ?: return null
-        TimeUnit.MILLISECONDS.toDays(d.time - System.currentTimeMillis()) + 1
-    } catch (e: Exception) { null }
+    fun diasAte(dataIso: String): Long? {
+        return try {
+            val d = iso.parse(dataIso) ?: return null
+            TimeUnit.MILLISECONDS.toDays(d.time - System.currentTimeMillis()) + 1
+        } catch (e: Exception) { null }
+    }
 
     fun dataBr(dataIso: String): String = try { br.format(iso.parse(dataIso)!!) } catch (e: Exception) { dataIso }
     fun isoDeBr(texto: String): String? = try { iso.format(br.parse(texto.trim())!!) } catch (e: Exception) { null }
