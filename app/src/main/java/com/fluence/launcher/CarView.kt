@@ -51,8 +51,8 @@ class CarView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
     private val lanterna = PointF(0.955f, 0.36f)
     private val areaPortaDianteira = RectF(0.27f, 0.06f, 0.53f, 0.78f)
     private val areaPortaTraseira = RectF(0.53f, 0.06f, 0.79f, 0.78f)
-    private val areaPortaMalas = RectF(0.84f, 0.24f, 0.995f, 0.46f)
-    private val areaCapo = RectF(0.02f, 0.30f, 0.25f, 0.45f)
+    private val areaPortaMalas = RectF(0.82f, 0.22f, 0.995f, 0.42f)
+    private val areaCapo = RectF(0.03f, 0.28f, 0.26f, 0.40f)
 
     fun definirFarol(aceso: Boolean, animar: Boolean = true) {
         val alvo = if (aceso) 1f else 0f
