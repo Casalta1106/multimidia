@@ -239,14 +239,8 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.btEq).setOnClickListener { abrirPacote("com.qf.soundeffect") }
 
         // Vídeo
-        cardVideo.setOnClickListener {
-            if (emMovimento) { avisar("Vídeo só com o carro parado."); return@setOnClickListener }
-            abrirNoCard(lancador(YOUTUBE), cardVideo)
-        }
-        findViewById<View>(R.id.btCinema).setOnClickListener {
-            if (emMovimento) { avisar("Vídeo só com o carro parado."); return@setOnClickListener }
-            lancador(YOUTUBE)?.let { iniciar(it) }
-        }
+        cardVideo.setOnClickListener { abrirNoCard(lancador(YOUTUBE), cardVideo) }
+        findViewById<View>(R.id.btCinema).setOnClickListener { lancador(YOUTUBE)?.let { iniciar(it) } }
     }
 
     // ---------------------------------------------------------------- farol / modo noite / portas
@@ -642,11 +636,8 @@ class MainActivity : Activity() {
         override fun onLocationChanged(l: Location) {
             val kmh = if (l.hasSpeed()) l.speed * 3.6 else 0.0
             val movendo = kmh > VELOCIDADE_LIMITE_KMH
-            if (movendo != emMovimento) {
-                emMovimento = movendo
-                avisoVideo.visibility = if (movendo) View.VISIBLE else View.GONE
-                if (movendo) pausarVideo()
-            }
+            // Sem trava: o vídeo continua com o carro andando (para o passageiro assistir).
+            emMovimento = movendo
         }
         @Deprecated("Deprecated in Java")
         override fun onStatusChanged(p: String?, s: Int, e: Bundle?) { }
