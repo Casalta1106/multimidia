@@ -68,6 +68,8 @@ class CarView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0 || h <= 0) return
+        // a cor/transparência da tinta também vale para a foto: sempre começa opaca
+        pinta.color = Color.WHITE; pinta.style = Paint.Style.FILL; pinta.colorFilter = null; pinta.shader = null
         val prop = carro.width.toFloat() / carro.height
         var dw = w; var dh = w / prop
         if (dh > h * 0.92f) { dh = h * 0.92f; dw = dh * prop }
@@ -94,6 +96,7 @@ class CarView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
             c.drawPath(caminho, pinta); pinta.shader = null
         }
 
+        pinta.color = Color.WHITE
         c.drawBitmap(carro, null, destino, pinta)
 
         val p = portas
@@ -118,6 +121,7 @@ class CarView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
                 2 -> c.rotate(-32f * t, alvo.left, alvo.top)    // porta-malas levanta
                 3 -> c.rotate(26f * t, alvo.right, alvo.top)    // capô levanta
             }
+            pinta.color = Color.WHITE
             pinta.colorFilter = vermelho
             c.drawBitmap(carro, origem, alvo, pinta)
             pinta.colorFilter = null
@@ -139,6 +143,7 @@ class CarView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
         if ((p and CanState.PORTA_PASSAGEIRO) != 0) tracejar(areaPortaDianteira)
         if ((p and CanState.PORTA_TRAS_DIR) != 0) tracejar(areaPortaTraseira)
 
+        pinta.color = Color.WHITE
         // brilho dos faróis e lanternas
         if (nivelFarol > 0.01f) {
             fun brilho(pt: PointF, raio: Float, cor: Int) {
