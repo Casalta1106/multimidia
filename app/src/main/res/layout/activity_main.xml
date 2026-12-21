@@ -274,12 +274,83 @@
             android:layout_weight="43"
             android:orientation="vertical">
 
+            <!-- YouTube: quadro inteiro -->
+            <FrameLayout
+                android:id="@+id/cardVideo"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1.22"
+                android:background="@drawable/video"
+                android:clipToOutline="true">
+                <TextView
+                    style="@style/Rotulo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginTop="12dp"
+                    android:textColor="#EEF2F8"
+                    android:text="YOUTUBE" />
+                <ImageView
+                    android:id="@+id/iconeVideo"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/botao_play"
+                    android:contentDescription="Abrir YouTube"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_play"
+                    android:tint="#0A0D13" />
+                <TextView
+                    android:id="@+id/btCinema"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_gravity="top|end"
+                    android:layout_margin="10dp"
+                    android:background="@drawable/chip"
+                    android:drawableStart="@drawable/ic_tela"
+                    android:drawablePadding="6dp"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="Modo cinema"
+                    android:textColor="#EEF2F8"
+                    android:textSize="12sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|start"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginBottom="12dp"
+                    android:text="Disponível apenas com o carro parado"
+                    android:textColor="#DDE4EE"
+                    android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/avisoVideo"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#CC0A0D13"
+                    android:gravity="center"
+                    android:padding="12dp"
+                    android:text="Vídeo pausado. Disponível com o carro parado."
+                    android:textColor="#EEF2F8"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <!-- Spotify + consumo, lembrete e abastecimento -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="10dp"
+                android:layout_weight="0.78"
+                android:orientation="horizontal">
+
             <!-- Spotify -->
             <LinearLayout
                 android:id="@+id/cardMusica"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="0.78"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.9"
                 android:background="@drawable/card_musica"
                 android:orientation="vertical"
                 android:padding="12dp">
@@ -295,7 +366,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="TOCANDO NO SPOTIFY" />
+                        android:text="SPOTIFY" />
                     <TextView
                         android:id="@+id/btEq"
                         style="@style/Botao"
@@ -303,21 +374,21 @@
                         android:layout_height="26dp"
                         android:minHeight="26dp"
                         android:drawableStart="@drawable/ic_eq"
-                        android:text="Equalizador"
+                        android:text="EQ"
                         android:textSize="11sp" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/areaMusica"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:layout_marginTop="6dp"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="4dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
                     <ImageView
                         android:id="@+id/capa"
-                        android:layout_width="60dp"
-                        android:layout_height="60dp"
+                        android:layout_width="50dp"
+                        android:layout_height="50dp"
                         android:background="@drawable/capa"
                         android:clipToOutline="true"
                         android:contentDescription="Capa"
@@ -338,7 +409,7 @@
                             android:singleLine="true"
                             android:text="Nada tocando"
                             android:textColor="#EEF2F8"
-                            android:textSize="17sp"
+                            android:textSize="15sp"
                             android:textStyle="bold" />
                         <TextView
                             android:id="@+id/artista"
@@ -380,15 +451,15 @@
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
+                    android:layout_height="42dp"
                     android:layout_marginTop="2dp"
                     android:gravity="center"
                     android:orientation="horizontal">
-                    <ImageButton android:id="@+id/btAleatorio" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/botao_redondo" android:contentDescription="Aleatório" android:src="@drawable/ic_aleatorio" />
-                    <ImageButton android:id="@+id/btAnterior" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="14dp" android:background="@drawable/botao_redondo" android:contentDescription="Anterior" android:src="@drawable/ic_anterior" />
-                    <ImageButton android:id="@+id/btPlay" android:layout_width="44dp" android:layout_height="44dp" android:layout_marginStart="14dp" android:background="@drawable/botao_play" android:contentDescription="Tocar ou pausar" android:src="@drawable/ic_play" android:tint="#0A0D13" />
-                    <ImageButton android:id="@+id/btProxima" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="14dp" android:background="@drawable/botao_redondo" android:contentDescription="Próxima" android:src="@drawable/ic_proxima" />
-                    <ImageButton android:id="@+id/btBuscaMusica" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="14dp" android:background="@drawable/botao_redondo" android:contentDescription="Buscar no Spotify" android:src="@drawable/ic_busca" />
+                    <ImageButton android:id="@+id/btAleatorio" android:layout_width="36dp" android:layout_height="36dp" android:background="@drawable/botao_redondo" android:contentDescription="Aleatório" android:src="@drawable/ic_aleatorio" />
+                    <ImageButton android:id="@+id/btAnterior" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp" android:background="@drawable/botao_redondo" android:contentDescription="Anterior" android:src="@drawable/ic_anterior" />
+                    <ImageButton android:id="@+id/btPlay" android:layout_width="42dp" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/botao_play" android:contentDescription="Tocar ou pausar" android:src="@drawable/ic_play" android:tint="#0A0D13" />
+                    <ImageButton android:id="@+id/btProxima" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp" android:background="@drawable/botao_redondo" android:contentDescription="Próxima" android:src="@drawable/ic_proxima" />
+                    <ImageButton android:id="@+id/btBuscaMusica" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp" android:background="@drawable/botao_redondo" android:contentDescription="Buscar no Spotify" android:src="@drawable/ic_busca" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -404,93 +475,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Entretenimento e telemetria -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="10dp"
-                android:layout_weight="1.22"
-                android:background="@drawable/card"
-                android:orientation="vertical"
-                android:padding="12dp">
-
-                <TextView
-                    style="@style/Rotulo"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ENTRETENIMENTO E TELEMETRIA" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_marginTop="8dp"
-                    android:layout_weight="1"
-                    android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="2"
-                        android:orientation="vertical">
-                        <FrameLayout
-                            android:id="@+id/cardVideo"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/video">
-                            <ImageView
-                                android:id="@+id/iconeVideo"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                android:layout_gravity="center"
-                                android:background="@drawable/botao_play"
-                                android:contentDescription="Abrir YouTube"
-                                android:scaleType="center"
-                                android:src="@drawable/ic_play"
-                                android:tint="#0A0D13" />
-                            <TextView
-                                android:id="@+id/btCinema"
-                                android:layout_width="wrap_content"
-                                android:layout_height="24dp"
-                                android:layout_gravity="top|end"
-                                android:layout_margin="6dp"
-                                android:background="@drawable/chip"
-                                android:drawableStart="@drawable/ic_tela"
-                                android:drawablePadding="4dp"
-                                android:gravity="center"
-                                android:paddingStart="8dp"
-                                android:paddingEnd="8dp"
-                                android:text="YouTube · Modo cinema"
-                                android:textColor="#EEF2F8"
-                                android:textSize="10sp" />
-                            <TextView
-                                android:id="@+id/avisoVideo"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:background="#CC0A0D13"
-                                android:gravity="center"
-                                android:padding="12dp"
-                                android:text="Vídeo pausado. Disponível com o carro parado."
-                                android:textColor="#EEF2F8"
-                                android:textSize="13sp"
-                                android:visibility="gone" />
-                        </FrameLayout>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="YouTube"
-                            android:textColor="#EEF2F8"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Disponível apenas com o carro parado"
-                            android:textColor="#A9B6C8"
-                            android:textSize="10sp" />
-                    </LinearLayout>
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -505,9 +489,9 @@
                             android:background="@drawable/botao"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingStart="10dp">
+                            android:paddingStart="8dp">
                             <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_posto" android:contentDescription="" />
-                            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:orientation="vertical">
+                            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:orientation="vertical">
                                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Consumo médio" android:textColor="#A9B6C8" android:textSize="10sp" />
                                 <TextView android:id="@+id/txtConsumo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--" android:textColor="#EEF2F8" android:textSize="15sp" android:textStyle="bold" />
                             </LinearLayout>
@@ -521,9 +505,9 @@
                             android:background="@drawable/botao"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingStart="10dp">
+                            android:paddingStart="8dp">
                             <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_calendario" android:contentDescription="" />
-                            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:orientation="vertical">
+                            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:orientation="vertical">
                                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Próximo lembrete" android:textColor="#A9B6C8" android:textSize="10sp" />
                                 <TextView android:id="@+id/txtLembrete" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:singleLine="true" android:text="Nenhum" android:textColor="#EEF2F8" android:textSize="15sp" android:textStyle="bold" />
                             </LinearLayout>
@@ -532,13 +516,12 @@
                             android:id="@+id/btAbastecer"
                             style="@style/Botao"
                             android:layout_width="match_parent"
-                            android:layout_height="38dp"
+                            android:layout_height="40dp"
                             android:layout_marginTop="6dp"
                             android:drawableStart="@drawable/ic_posto"
-                            android:text="Registrar abastecimento"
+                            android:text="Abastecer"
                             android:textStyle="bold" />
                     </LinearLayout>
-                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
