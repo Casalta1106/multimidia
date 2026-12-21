@@ -70,7 +70,6 @@ class MainActivity : Activity() {
     private lateinit var chipBateria: TextView
     private lateinit var chipPorta: TextView
     private lateinit var chipLembrete: TextView
-    private lateinit var infoCarro: TextView
     private lateinit var dataTxt: TextView
     private lateinit var titulo: TextView
     private lateinit var artista: TextView
@@ -122,7 +121,6 @@ class MainActivity : Activity() {
         atualizarData()
         atualizarCarro()
         atualizarTelemetria()
-        esconderBarras()
         conectarMidia()
         spotify.recarregar()
         trazerWazeDeVolta()
@@ -139,23 +137,6 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         // Botão "início" com a tela inicial já aberta: o Waze pode ter ficado atrás.
         trazerWazeDeVolta()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) esconderBarras()
-    }
-
-    /** Esconde a barra de cima do sistema na tela inicial (puxe a borda para ela aparecer). */
-    @Suppress("DEPRECATION")
-    private fun esconderBarras() {
-        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            or View.SYSTEM_UI_FLAG_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
     }
 
     override fun onPause() {
@@ -204,7 +185,6 @@ class MainActivity : Activity() {
         chipBateria = findViewById(R.id.chipBateria)
         chipPorta = findViewById(R.id.chipPorta)
         chipLembrete = findViewById(R.id.chipLembrete)
-        infoCarro = findViewById(R.id.infoCarro)
         dataTxt = findViewById(R.id.data)
         titulo = findViewById(R.id.titulo)
         artista = findViewById(R.id.artista)
@@ -222,7 +202,6 @@ class MainActivity : Activity() {
         val cardWaze = findViewById<View>(R.id.cardWaze)
         val cardVideo = findViewById<View>(R.id.cardVideo)
 
-        findViewById<View>(R.id.chipBusca).setOnClickListener { startActivity(Intent(this, AppsActivity::class.java)) }
         findViewById<View>(R.id.btApps).setOnClickListener { startActivity(Intent(this, AppsActivity::class.java)) }
         findViewById<View>(R.id.btAjustes).setOnClickListener { abrirPacote("com.android.settings") }
         findViewById<View>(R.id.btMeuFluence).setOnClickListener { startActivity(Intent(this, MeuFluenceActivity::class.java)) }
@@ -289,7 +268,6 @@ class MainActivity : Activity() {
         val txt = CanState.portasAbertasTexto()
         chipPorta.visibility = if (txt != null) View.VISIBLE else View.GONE
         chipPorta.text = txt ?: ""
-        infoCarro.visibility = if (txt != null) View.GONE else View.VISIBLE
     }
 
     // ---------------------------------------------------------------- bateria
@@ -311,7 +289,6 @@ class MainActivity : Activity() {
         tensao = if (bruto != null && bruto in 60..200) Dados.decimal(bruto / 10.0) + " V" else null
         chipBateria.visibility = if (tensao != null) View.VISIBLE else View.GONE
         chipBateria.text = tensao ?: ""
-        infoCarro.text = if (tensao != null) "Bateria: $tensao" else ""
     }
 
     // ---------------------------------------------------------------- data, consumo e lembretes
@@ -390,7 +367,7 @@ class MainActivity : Activity() {
     }
 
     private fun configurarPlaylists() {
-        botoesPlaylist = listOf(R.id.pl1, R.id.pl2, R.id.pl3, R.id.pl4).map { findViewById<TextView>(it) }
+        botoesPlaylist = listOf(R.id.pl1, R.id.pl2).map { findViewById<TextView>(it) }
         botoesPlaylist.forEachIndexed { idx, bt ->
             val n = idx + 1
             bt.isSingleLine = true

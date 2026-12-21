@@ -6,7 +6,11 @@ import android.graphics.*
 import android.util.AttributeSet
 import android.view.View
 
-/** Desenha a foto do Fluence com o brilho do farol e as portas abertas destacadas. */
+/**
+ * Desenha a foto do Fluence com o brilho do farol e anima portas, porta-malas e capô abrindo.
+ * A foto mostra o lado esquerdo (motorista): porta dianteira e traseira esquerdas abrem girando
+ * na dobradiça; o porta-malas e o capô levantam. As portas do lado direito aparecem tracejadas.
+ */
 class CarView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
     private val carro: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.fluence)
     private val pinta = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -14,7 +18,33 @@ class CarView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
     private var nivelFarol = 0f
     private var animador: ValueAnimator? = null
     var portas: Int = 0
-        set(v) { field = v; invalidate() }
+        set(v) { if (v != field) { field = v; animarPartes() } }
+
+    // 0 = fechada, 1 = aberta (animado)
+    private val abertura = FloatArray(4)
+    private val animPartes = arrayOfNulls<ValueAnimator>(4)
+    private val bitsPartes = intArrayOf(CanState.PORTA_MOTORISTA, CanState.PORTA_TRAS_ESQ, CanState.PORTA_MALAS, CanState.CAPO)
+    private val camera = Camera().apply { setLocation(0f, 0f, -20f) }
+    private val matriz = Matrix()
+    private val origem = Rect()
+    private val alvo = RectF()
+    private val vermelho = PorterDuffColorFilter(Color.argb(110, 229, 72, 77), PorterDuff.Mode.SRC_ATOP)
+    private val tracejado = DashPathEffect(floatArrayOf(14f, 10f), 0f)
+
+    private fun animarPartes() {
+        for (i in 0 until 4) {
+            val destinoAnim = if ((portas and bitsPartes[i]) != 0) 1f else 0f
+            if (abertura[i] == destinoAnim && animPartes[i]?.isRunning != true) continue
+            animPartes[i]?.cancel()
+            animPartes[i] = ValueAnimator.ofFloat(abertura[i], destinoAnim).apply {
+                duration = 650
+                interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+                addUpdateListener { abertura[i] = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+        invalidate()
+    }
 
     // Posições na foto (frações da largura/altura), carro virado para a esquerda.
     private val farol = PointF(0.045f, 0.43f)
@@ -66,21 +96,48 @@ class CarView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
 
         c.drawBitmap(carro, null, destino, pinta)
 
-        // portas abertas
         val p = portas
-        fun marca(area: RectF) {
+        // portas, porta-malas e capô
+        val areas = arrayOf(areaPortaDianteira, areaPortaTraseira, areaPortaMalas, areaCapo)
+        for (i in 0 until 4) {
+            val t = abertura[i]
+            if (t <= 0.01f) continue
+            val ar = areas[i]
+            alvo.set(destino.left + ar.left * dw, destino.top + ar.top * dh, destino.left + ar.right * dw, destino.top + ar.bottom * dh)
+            origem.set((ar.left * carro.width).toInt(), (ar.top * carro.height).toInt(), (ar.right * carro.width).toInt(), (ar.bottom * carro.height).toInt())
+            // vão escuro onde a peça estava
+            pinta.color = Color.argb((235 * t).toInt(), 14, 18, 26)
+            c.drawRoundRect(alvo, 12f, 12f, pinta)
+            c.save()
+            when (i) {
+                0, 1 -> {   // porta: gira na dobradiça (borda da frente), vindo na direção de quem olha
+                    camera.save(); camera.rotateY(-58f * t); camera.getMatrix(matriz); camera.restore()
+                    matriz.preTranslate(-alvo.left, -alvo.centerY()); matriz.postTranslate(alvo.left, alvo.centerY())
+                    c.concat(matriz)
+                }
+                2 -> c.rotate(-32f * t, alvo.left, alvo.top)    // porta-malas levanta
+                3 -> c.rotate(26f * t, alvo.right, alvo.top)    // capô levanta
+            }
+            pinta.colorFilter = vermelho
+            c.drawBitmap(carro, origem, alvo, pinta)
+            pinta.colorFilter = null
+            pinta.style = Paint.Style.STROKE; pinta.strokeWidth = 3f; pinta.color = Color.argb((255 * t).toInt(), 229, 72, 77)
+            c.drawRoundRect(alvo, 12f, 12f, pinta)
+            pinta.style = Paint.Style.FILL
+            c.restore()
+        }
+
+        // portas do lado direito (não aparecem na foto): contorno tracejado no lugar correspondente
+        fun tracejar(area: RectF) {
             val r = RectF(destino.left + area.left * dw, destino.top + area.top * dh,
                 destino.left + area.right * dw, destino.top + area.bottom * dh)
-            pinta.style = Paint.Style.FILL; pinta.color = Color.argb(100, 229, 72, 77)
-            c.drawRoundRect(r, 14f, 14f, pinta)
-            pinta.style = Paint.Style.STROKE; pinta.strokeWidth = 4f; pinta.color = Color.rgb(229, 72, 77)
-            c.drawRoundRect(r, 14f, 14f, pinta)
-            pinta.style = Paint.Style.FILL
+            pinta.style = Paint.Style.STROKE; pinta.strokeWidth = 3f; pinta.color = Color.rgb(229, 72, 77)
+            pinta.pathEffect = tracejado
+            c.drawRoundRect(r, 12f, 12f, pinta)
+            pinta.pathEffect = null; pinta.style = Paint.Style.FILL
         }
-        if ((p and CanState.PORTA_MOTORISTA) != 0) marca(areaPortaDianteira)
-        if ((p and CanState.PORTA_TRAS_ESQ) != 0) marca(areaPortaTraseira)
-        if ((p and CanState.PORTA_MALAS) != 0) marca(areaPortaMalas)
-        if ((p and CanState.CAPO) != 0) marca(areaCapo)
+        if ((p and CanState.PORTA_PASSAGEIRO) != 0) tracejar(areaPortaDianteira)
+        if ((p and CanState.PORTA_TRAS_DIR) != 0) tracejar(areaPortaTraseira)
 
         // brilho dos faróis e lanternas
         if (nivelFarol > 0.01f) {
