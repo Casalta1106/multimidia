@@ -728,6 +728,20 @@ class MainActivity : Activity() {
             ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(op, 5)
         } catch (e: Throwable) { }
         if (!iniciar(i, op.toBundle())) iniciar(i)
+        if ((i.`package` ?: i.component?.packageName) == WAZE) ajustarJanelaWaze(r)
+    }
+
+    /**
+     * Se a janela do Waze já existia, o Android mantém o tamanho antigo. Aqui ela é
+     * redimensionada para o tamanho exato do quadro, pelo ADB da própria central.
+     */
+    private fun ajustarJanelaWaze(r: Rect) {
+        val cmd = "t=\$(am stack list | sed -n 's#.*taskId=\\([0-9]*\\): com\\.waze/.*#\\1#p' | head -n 1); " +
+            "[ -n \"\$t\" ] && am task resize \$t ${r.left} ${r.top} ${r.right} ${r.bottom}"
+        Thread {
+            try { Thread.sleep(700) } catch (e: InterruptedException) { }
+            AdbLocal.shell(cmd)
+        }.start()
     }
 
     private fun avisar(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
