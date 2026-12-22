@@ -22,9 +22,17 @@ object AdbLocal {
 
     var porta = 9876
 
-    private class Msg(val cmd: Int, val a0: Int, val a1: Int)
+    private class Msg(val cmd: Int, val a0: Int, val a1: Int, val dados: ByteArray)
 
-    fun shell(comando: String): Boolean {
+    fun shell(comando: String): Boolean = executar(comando, null)
+
+    /** Igual ao shell, mas devolve o texto que o comando escreveu (null se o ADB não respondeu). */
+    fun texto(comando: String): String? {
+        val saida = java.io.ByteArrayOutputStream()
+        return if (executar(comando, saida)) saida.toString("UTF-8") else null
+    }
+
+    private fun executar(comando: String, resposta: java.io.ByteArrayOutputStream?): Boolean {
         try {
             Socket().use { s ->
                 s.connect(InetSocketAddress("127.0.0.1", porta), 2000)
@@ -40,7 +48,7 @@ object AdbLocal {
                     val m = ler(entrada)
                     when (m.cmd) {
                         OKAY -> aberto = true
-                        WRTE -> enviar(saida, OKAY, 1, m.a0, ByteArray(0))
+                        WRTE -> { resposta?.write(m.dados); enviar(saida, OKAY, 1, m.a0, ByteArray(0)) }
                         CLSE -> {
                             try { enviar(saida, CLSE, 1, m.a0, ByteArray(0)) } catch (e: Exception) { }
                             return aberto
@@ -69,7 +77,8 @@ object AdbLocal {
         i.readFully(h)
         val b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
         val cmd = b.getInt(); val a0 = b.getInt(); val a1 = b.getInt(); val tam = b.getInt()
-        if (tam in 1..(1 shl 20)) i.readFully(ByteArray(tam))
-        return Msg(cmd, a0, a1)
+        val corpo = if (tam in 1..(1 shl 20)) ByteArray(tam) else ByteArray(0)
+        i.readFully(corpo)
+        return Msg(cmd, a0, a1, corpo)
     }
 }

@@ -153,6 +153,7 @@ class MainActivity : Activity() {
         try { (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(gps) } catch (e: Exception) { }
         try { sessoes?.removeOnActiveSessionsChangedListener(mudancaSessoes) } catch (e: Exception) { }
         controle?.unregisterCallback(callbackMidia)
+        conferencia++
         super.onDestroy()
     }
 
@@ -215,7 +216,7 @@ class MainActivity : Activity() {
 
         // Waze
         findViewById<View>(R.id.btWazeAqui).setOnClickListener { abrirNoCard(lancador(WAZE), cardWaze) }
-        findViewById<View>(R.id.btWazeCheio).setOnClickListener { lancador(WAZE)?.let { iniciar(it) } }
+        findViewById<View>(R.id.btWazeCheio).setOnClickListener { conferencia++; lancador(WAZE)?.let { iniciar(it) } }
         configurarDestino(findViewById(R.id.btCasa), "casa", "Casa", cardWaze)
         configurarDestino(findViewById(R.id.btTrabalho), "trabalho", "Trabalho", cardWaze)
         findViewById<View>(R.id.btPosto).setOnClickListener {
@@ -457,8 +458,48 @@ class MainActivity : Activity() {
     private fun abrirAoLigar() {
         handler.postDelayed({ if (pacoteNaFrente != ZLINK) tocarSpotify() }, 3000)
         handler.postDelayed({
-            if (pacoteNaFrente != ZLINK) abrirNoCard(lancador(WAZE), findViewById(R.id.cardWaze))
+            if (pacoteNaFrente != ZLINK) {
+                abrirNoCard(lancador(WAZE), findViewById(R.id.cardWaze))
+                conferirWazeAoLigar()
+            }
         }, 6000)
+    }
+
+    /** Número da conferência em andamento; mudar o valor cancela a anterior. */
+    @Volatile private var conferencia = 0
+
+    /**
+     * Ao ligar, a central pode já ter uma janela do Waze em tela cheia, e o Android não a transforma em quadro.
+     * Durante cerca de 1 minuto confere o modo da janela; se não for quadro, fecha o Waze e abre de novo no lugar certo.
+     */
+    private fun conferirWazeAoLigar() {
+        val minha = ++conferencia
+        Thread {
+            var certas = 0
+            var consertos = 0
+            for (volta in 1..15) {
+                try { Thread.sleep(4000) } catch (e: InterruptedException) { }
+                if (minha != conferencia || pacoteNaFrente == ZLINK) break
+                val lista = AdbLocal.texto("am stack list") ?: continue
+                val noQuadro = wazeNoQuadro(lista)
+                if (noQuadro == true) { if (++certas >= 3) break; continue }
+                certas = 0
+                if (noQuadro == false) {
+                    if (++consertos > 3) break
+                    AdbLocal.shell("am force-stop $WAZE")
+                    try { Thread.sleep(1000) } catch (e: InterruptedException) { }
+                }
+                if (minha != conferencia) break
+                runOnUiThread { abrirNoCard(lancador(WAZE), findViewById(R.id.cardWaze)) }
+            }
+        }.start()
+    }
+
+    /** true = Waze em janela de quadro; false = tela cheia; null = Waze não está aberto. */
+    private fun wazeNoQuadro(lista: String): Boolean? {
+        val bloco = lista.split(Regex("(?m)^(?=Stack id=)"))
+            .firstOrNull { it.contains(Regex("taskId=\\d+: com\\.waze/")) } ?: return null
+        return bloco.contains("mWindowingMode=freeform")
     }
 
     private fun tocarSpotify() {
@@ -533,6 +574,7 @@ class MainActivity : Activity() {
 
     /** ZLink (CarPlay / Android Auto) abriu: pausa e fecha Waze e Spotify. */
     private fun pararWazeESpotify() {
+        conferencia++
         wazeFechado()
         try {
             sessoes?.getActiveSessions(ComponentName(this, MediaListener::class.java))
@@ -711,6 +753,8 @@ class MainActivity : Activity() {
     private fun abrirNoCard(i: Intent?, card: View) {
         if (i == null) { avisar("App não instalado."); return }
         if ((i.`package` ?: i.component?.packageName) == WAZE) wazeAberto()
+        // Logo ao ligar, a tela pode ainda não ter medidas: espera para não abrir em tela cheia.
+        if (card.width == 0 || card.height == 0) { handler.postDelayed({ abrirNoCard(i, card) }, 500); return }
         val loc = IntArray(2); card.getLocationOnScreen(loc)
         val r = Rect(loc[0], loc[1], loc[0] + card.width, loc[1] + card.height)
         val op = ActivityOptions.makeBasic()
